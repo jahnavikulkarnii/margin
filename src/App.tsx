@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { notesReducer, sortNotes, type NotesState } from './notes'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { notesReducer, sortNotes, type Note, type NotesState } from './notes'
 import { SEED_NOTES } from './seed'
+import { loadSaved, onOtherTabSave, save, saveStatus } from './persist'
 import { NoteList } from './components/NoteList'
 import { Editor } from './components/Editor'
 import { Toast, type ToastData } from './components/Toast'
 import { PlusIcon } from './components/Icons'
 
-const initial: NotesState = { notes: SEED_NOTES, nextNumber: SEED_NOTES.length + 1, lastDeleted: null }
+// Saved notes if there are any (an empty list counts), otherwise the demo notes.
+function loadInitial(): NotesState {
+  const saved = loadSaved()
+  return saved ? { ...saved, lastDeleted: null } : { notes: SEED_NOTES, nextNumber: SEED_NOTES.length + 1, lastDeleted: null }
+}
 
 // Re-render every 30 s so "5 min ago" stays true while the app is open.
 function useNow() {
@@ -19,9 +24,22 @@ function useNow() {
 }
 
 export default function App() {
-  const [state, dispatch] = useReducer(notesReducer, initial)
+  const [state, dispatch] = useReducer(notesReducer, undefined, loadInitial)
   const sorted = useMemo(() => sortNotes(state.notes), [state.notes])
-  const [selectedId, setSelectedId] = useState<string | null>(() => sortNotes(initial.notes)[0]?.id ?? null)
+  const [selectedId, setSelectedId] = useState<string | null>(() => sortNotes(state.notes)[0]?.id ?? null)
+  const saveFailed = useSyncExternalStore(saveStatus.subscribe, saveStatus.failed)
+
+  // Save after every change, and pick up changes saved by another open tab.
+  // Notes that just arrived from another tab are not saved back: echoing them could
+  // overwrite newer typing in that tab with this tab's slightly older copy.
+  const fromOtherTab = useRef<Note[] | null>(null)
+  useEffect(() => {
+    if (state.notes !== fromOtherTab.current) save(state)
+  }, [state])
+  useEffect(() => onOtherTabSave((saved) => {
+    fromOtherTab.current = saved.notes
+    dispatch({ type: 'replace', ...saved })
+  }), [])
   const selected = state.notes.find((n) => n.id === selectedId) ?? null
   // Phones show one pane at a time: the list, or the open note.
   const [mobileEditor, setMobileEditor] = useState(false)
@@ -90,51 +108,58 @@ export default function App() {
   const hideToast = useCallback(() => setToast(null), [])
 
   return (
-    <div className="grid h-full md:grid-cols-[300px_1fr]">
-      <aside
-        aria-label="All notes"
-        className={`${mobileEditor ? 'hidden' : 'flex'} min-h-0 flex-col border-r border-border bg-panel md:flex`}
-      >
-        <div className="flex h-12 shrink-0 items-center gap-2 px-4">
-          <h1 className="mr-auto text-[15px] font-semibold tracking-tight">
-            Margin <span className="ml-1 font-normal text-faint">{state.notes.length}</span>
-          </h1>
-          <button
-            onClick={newNote}
-            aria-label="New note (Alt + N)"
-            title="New note (Alt + N)"
-            className="grid h-8 w-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-text"
-          >
-            <PlusIcon />
-          </button>
-        </div>
-        {sorted.length > 0 ? (
-          <NoteList notes={sorted} selectedId={selectedId} now={now} onSelect={select} onOpen={() => { setMobileEditor(true); focusEditor() }} />
-        ) : (
-          <p className="px-5 py-6 text-[14px] text-muted">No notes yet.</p>
-        )}
-        <p className="px-5 py-3 text-[11px] leading-snug text-faint">Clone Hackathon practice build. Independent clean-room project.</p>
-      </aside>
-
-      <main className={`${mobileEditor ? 'flex' : 'hidden'} min-h-0 flex-col bg-bg md:flex`}>
-        {selected ? (
-          <Editor
-            key={selected.id}
-            ref={editorRef}
-            note={selected}
-            now={now}
-            onChange={(body) => dispatch({ type: 'edit', id: selected.id, body, now: Date.now() })}
-            onTogglePin={() => dispatch({ type: 'togglePin', id: selected.id })}
-            onDelete={deleteSelected}
-            onBack={backToList}
-          />
-        ) : (
-          <div className="m-auto text-center">
-            <p className="mb-3 text-muted">{state.notes.length ? 'Nothing selected' : 'No notes yet'}</p>
-            <button onClick={newNote} className="rounded-md bg-accent px-3 py-1.5 text-[14px] font-medium text-bg">New note</button>
+    <div className="flex h-full flex-col">
+      {saveFailed && (
+        <p role="alert" className="shrink-0 bg-danger px-4 py-2 text-center text-[13px] font-medium text-bg">
+          Not saved: this browser's storage is full or blocked. Copy anything important before closing the tab.
+        </p>
+      )}
+      <div className="grid min-h-0 flex-1 md:grid-cols-[300px_1fr]">
+        <aside
+          aria-label="All notes"
+          className={`${mobileEditor ? 'hidden' : 'flex'} min-h-0 flex-col border-r border-border bg-panel md:flex`}
+        >
+          <div className="flex h-12 shrink-0 items-center gap-2 px-4">
+            <h1 className="mr-auto text-[15px] font-semibold tracking-tight">
+              Margin <span className="ml-1 font-normal text-faint">{state.notes.length}</span>
+            </h1>
+            <button
+              onClick={newNote}
+              aria-label="New note (Alt + N)"
+              title="New note (Alt + N)"
+              className="grid h-8 w-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-text"
+            >
+              <PlusIcon />
+            </button>
           </div>
-        )}
-      </main>
+          {sorted.length > 0 ? (
+            <NoteList notes={sorted} selectedId={selectedId} now={now} onSelect={select} onOpen={() => { setMobileEditor(true); focusEditor() }} />
+          ) : (
+            <p className="px-5 py-6 text-[14px] text-muted">No notes yet.</p>
+          )}
+          <p className="px-5 py-3 text-[11px] leading-snug text-faint">Clone Hackathon practice build. Independent clean-room project.</p>
+        </aside>
+
+        <main className={`${mobileEditor ? 'flex' : 'hidden'} min-h-0 flex-col bg-bg md:flex`}>
+          {selected ? (
+            <Editor
+              key={selected.id}
+              ref={editorRef}
+              note={selected}
+              now={now}
+              onChange={(body) => dispatch({ type: 'edit', id: selected.id, body, now: Date.now() })}
+              onTogglePin={() => dispatch({ type: 'togglePin', id: selected.id })}
+              onDelete={deleteSelected}
+              onBack={backToList}
+            />
+          ) : (
+            <div className="m-auto text-center">
+              <p className="mb-3 text-muted">{state.notes.length ? 'Nothing selected' : 'No notes yet'}</p>
+              <button onClick={newNote} className="rounded-md bg-accent px-3 py-1.5 text-[14px] font-medium text-bg">New note</button>
+            </div>
+          )}
+        </main>
+      </div>
 
       {toast && <Toast toast={toast} onDone={hideToast} />}
     </div>

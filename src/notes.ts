@@ -22,6 +22,7 @@ export type NotesAction =
   | { type: 'delete'; id: string }
   | { type: 'restore' }
   | { type: 'discardIfBlank'; id: string }
+  | { type: 'replace'; notes: Note[]; nextNumber: number } // another tab saved newer notes
 
 export const TITLE_MAX = 80
 
@@ -79,6 +80,9 @@ export function notesReducer(state: NotesState, action: NotesAction): NotesState
       notes.splice(Math.min(index, notes.length), 0, note)
       return { ...state, notes, lastDeleted: null }
     }
+    case 'replace':
+      // Undo can't reach across tabs, so the pending undo is dropped.
+      return { notes: action.notes, nextNumber: Math.max(state.nextNumber, action.nextNumber), lastDeleted: null }
     case 'discardIfBlank': {
       // Leaving an empty note removes it quietly (no undo): nothing was lost.
       const note = state.notes.find((n) => n.id === action.id)

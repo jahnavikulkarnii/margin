@@ -2,7 +2,7 @@
 
 A small, fast notes app, built clean-room as practice for the **Clone Hackathon 2026** (Team Interstellar). Inspired by the feel of Apple Notes and Bear; written from scratch, with no code, styles or assets copied from either.
 
-> Status: in progress. Writing, pinning, deleting with undo and keyboard navigation work. Search, saving between visits and the live link come next.
+> Status: in progress. Writing, pinning, deleting with undo, keyboard navigation and saving work. Search and the live link come next.
 
 ## Features
 
@@ -12,6 +12,7 @@ A small, fast notes app, built clean-room as practice for the **Clone Hackathon 
 - Delete with **Undo** (the note goes back exactly where it was)
 - Blank notes clean themselves up: leave an empty note and it disappears
 - Word count and "Edited 5 min ago" that stays up to date while the app is open
+- Notes are saved in your browser and survive a reload; two open tabs stay in step
 - Light and dark themes follow your system setting
 
 ## Keyboard
@@ -32,6 +33,9 @@ A small, fast notes app, built clean-room as practice for the **Clone Hackathon 
 - **No clutter:** a blank note you leave is removed automatically, and pressing New note while already on a blank note reuses it. Note ids are never reused.
 - **Times:** `formatEdited()` in `src/time.ts` turns a timestamp into "just now", "5 min ago", a time, "Yesterday" or a date. It takes `now` as an argument instead of reading the clock, so it is pure and tested (including just after midnight and across years).
 - **Accessible list:** the note list is a `listbox` with one Tab stop; arrow keys move the selection and focus together. Icon buttons have labels, the pin button reports its pressed state, and the undo message is announced to screen readers.
+- **Saving:** notes are written to `localStorage` after every change. `parseSaved()` in `src/storage.ts` (pure, unit-tested) checks everything it loads: broken JSON falls back to the demo notes, invalid or duplicate notes are dropped one by one, a blank note left open at reload is dropped, and the id counter moves past the highest id. An empty list stays empty, so someone who deleted everything doesn't get the demo notes back. The undo-delete is not saved, because it only makes sense in the tab where it happened.
+- **Two tabs:** a change saved in one tab appears in the other. A tab never saves back notes it just received, so fast typing in one tab can't be overwritten by the other's older copy, and identical writes are skipped so the tabs don't ping-pong.
+- **Storage full or blocked:** if saving fails (for example in some private-browsing modes), a notice stays at the top instead of losing notes silently.
 - **Design tokens:** all colours live in `src/index.css`; dark mode overrides the same variables.
 
 ## Run it
@@ -58,6 +62,7 @@ Built with help from Claude (Anthropic) as a coding assistant. I reviewed, teste
 
 1. Note model, sorting and the notes reducer, with unit tests and CI
 2. Two-pane app: note list, editor, pin, delete with undo, keyboard navigation, phone layout
+3. Saving between visits, checked on load, with two-tab sync and a notice if storage fails
 
 ## Project structure
 
@@ -67,6 +72,9 @@ src/
   notes.test.ts     Unit tests for the note logic
   time.ts           "Edited 5 min ago" formatting (pure)
   time.test.ts      Unit tests for times
+  storage.ts        Checking saved notes before loading them (pure)
+  storage.test.ts   Unit tests for saving and loading
+  persist.ts        Reads and writes localStorage; tab sync; save-failure status
   seed.ts           Demo notes for the first visit
   App.tsx           Layout, selection, shortcuts, undo message
   components/
