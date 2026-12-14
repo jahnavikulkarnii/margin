@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/* Design tokens: every colour and font in the app comes from here. Warm "paper" palette. */
+@theme {
+  --color-bg: #faf8f4;
+  --color-panel: #f3efe7;
+  --color-raised: #ffffff;
+  --color-hover: #ebe5d9;
+  --color-selected: #e7dcc6;
+  --color-border: #e3dccd;
+  --color-text: #22201c;
+  --color-muted: #6b655a;
+  --color-faint: #8f887b;
+  --color-accent: #9a6209;
+  --color-accent-soft: #b4730f26;
+  --color-danger: #b42318;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+/* Dark theme follows the system setting: same token names, different values. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #191815;
+    --color-panel: #201e1a;
+    --color-raised: #26241f;
+    --color-hover: #2d2a24;
+    --color-selected: #3a3326;
+    --color-border: #34302a;
+    --color-text: #ece7dc;
+    --color-muted: #a8a094;
+    --color-faint: #7d766a;
+    --color-accent: #e3a83c;
+    --color-accent-soft: #e3a83c26;
+    --color-danger: #f0776b;
+  }
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body { background: var(--color-bg); color: var(--color-text); font-family: var(--font-sans); }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
