@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncE
 import { notesReducer, sortNotes, type Note, type NotesState } from './notes'
 import { SEED_NOTES } from './seed'
 import { loadSaved, onOtherTabSave, save, saveStatus } from './persist'
+import { matchesQuery } from './search'
 import { NoteList } from './components/NoteList'
 import { Editor } from './components/Editor'
 import { Toast, type ToastData } from './components/Toast'
 import { PlusIcon } from './components/Icons'
+import { SearchBox } from './components/SearchBox'
 
 // Saved notes if there are any (an empty list counts), otherwise the demo notes.
 function loadInitial(): NotesState {
@@ -41,6 +43,9 @@ export default function App() {
     dispatch({ type: 'replace', ...saved })
   }), [])
   const selected = state.notes.find((n) => n.id === selectedId) ?? null
+  const [query, setQuery] = useState('')
+  const visible = useMemo(() => sorted.filter((n) => matchesQuery(n.body, query)), [sorted, query])
+  const searchRef = useRef<HTMLInputElement>(null)
   // Phones show one pane at a time: the list, or the open note.
   const [mobileEditor, setMobileEditor] = useState(false)
   const [toast, setToast] = useState<ToastData | null>(null)
@@ -65,6 +70,7 @@ export default function App() {
       return
     }
     if (selectedId) dispatch({ type: 'discardIfBlank', id: selectedId })
+    setQuery('') // so the new note is visible in the list
     const id = `n${state.nextNumber}`
     dispatch({ type: 'create', now: Date.now() })
     setSelectedId(id)
@@ -94,11 +100,17 @@ export default function App() {
   }
 
   // Alt + N works everywhere (e.code, so it also works with Option on a Mac keyboard).
+  // "/" focuses search, except while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const typing = (e.target as HTMLElement).closest('input, textarea')
       if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyN') {
         e.preventDefault()
         newNote()
+      } else if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault()
+        setMobileEditor(false)
+        searchRef.current?.focus()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -132,8 +144,30 @@ export default function App() {
               <PlusIcon />
             </button>
           </div>
-          {sorted.length > 0 ? (
-            <NoteList notes={sorted} selectedId={selectedId} now={now} onSelect={select} onOpen={() => { setMobileEditor(true); focusEditor() }} />
+          {sorted.length > 0 && (
+            <SearchBox
+              ref={searchRef}
+              query={query}
+              onQuery={setQuery}
+              onEnter={() => {
+                if (!visible[0]) return
+                select(visible[0].id)
+                setMobileEditor(true)
+                focusEditor()
+              }}
+              onArrowDown={() => {
+                // Into the results: keep the selection if it is shown, otherwise take the first result.
+                const target = visible.find((n) => n.id === selectedId) ?? visible[0]
+                if (!target) return
+                select(target.id)
+                focusListItem(target.id)
+              }}
+            />
+          )}
+          {visible.length > 0 ? (
+            <NoteList notes={visible} selectedId={selectedId} now={now} onSelect={select} onOpen={() => { setMobileEditor(true); focusEditor() }} />
+          ) : sorted.length > 0 ? (
+            <p role="status" className="px-5 py-6 text-[14px] text-muted">No notes match “{query.trim()}”.</p>
           ) : (
             <p className="px-5 py-6 text-[14px] text-muted">No notes yet.</p>
           )}

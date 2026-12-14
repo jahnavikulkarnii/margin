@@ -2,7 +2,7 @@
 
 A small, fast notes app, built clean-room as practice for the **Clone Hackathon 2026** (Team Interstellar). Inspired by the feel of Apple Notes and Bear; written from scratch, with no code, styles or assets copied from either.
 
-> Status: in progress. Writing, pinning, deleting with undo, keyboard navigation and saving work. Search and the live link come next.
+> Status: in progress. Writing, pinning, deleting with undo, keyboard navigation, saving and search work. The live link comes next.
 
 ## Features
 
@@ -13,6 +13,7 @@ A small, fast notes app, built clean-room as practice for the **Clone Hackathon 
 - Blank notes clean themselves up: leave an empty note and it disappears
 - Word count and "Edited 5 min ago" that stays up to date while the app is open
 - Notes are saved in your browser and survive a reload; two open tabs stay in step
+- Search across every note as you type
 - Light and dark themes follow your system setting
 
 ## Keyboard
@@ -20,6 +21,7 @@ A small, fast notes app, built clean-room as practice for the **Clone Hackathon 
 | Key | Action |
 |---|---|
 | `Alt + N` | New note (works with Option on a Mac too) |
+| `/` | Search (Esc clears it, Enter opens the first match, `↓` moves into the results) |
 | `↑` / `↓`, `Home` / `End` | Move through the list |
 | `Enter` or double-click | Jump into the note |
 | `Esc` | Back to the list |
@@ -36,6 +38,7 @@ A small, fast notes app, built clean-room as practice for the **Clone Hackathon 
 - **Saving:** notes are written to `localStorage` after every change. `parseSaved()` in `src/storage.ts` (pure, unit-tested) checks everything it loads: broken JSON falls back to the demo notes, invalid or duplicate notes are dropped one by one, a blank note left open at reload is dropped, and the id counter moves past the highest id. An empty list stays empty, so someone who deleted everything doesn't get the demo notes back. The undo-delete is not saved, because it only makes sense in the tab where it happened.
 - **Two tabs:** a change saved in one tab appears in the other. A tab never saves back notes it just received, so fast typing in one tab can't be overwritten by the other's older copy, and identical writes are skipped so the tabs don't ping-pong.
 - **Storage full or blocked:** if saving fails (for example in some private-browsing modes), a notice stays at the top instead of losing notes silently.
+- **Search:** `matchesQuery()` in `src/search.ts` (pure, unit-tested) ignores capital letters and accents ("cafe" finds "Café"), and every word of the search must appear somewhere in the note, in any order. Symbols are matched as plain text, not as patterns. Search only filters the list; it never changes a note. Starting a new note clears the search so the new note is visible.
 - **Design tokens:** all colours live in `src/index.css`; dark mode overrides the same variables.
 
 ## Run it
@@ -63,6 +66,7 @@ Built with help from Claude (Anthropic) as a coding assistant. I reviewed, teste
 1. Note model, sorting and the notes reducer, with unit tests and CI
 2. Two-pane app: note list, editor, pin, delete with undo, keyboard navigation, phone layout
 3. Saving between visits, checked on load, with two-tab sync and a notice if storage fails
+4. Search: case- and accent-insensitive, every word must match, `/` to focus
 
 ## Project structure
 
@@ -72,6 +76,8 @@ src/
   notes.test.ts     Unit tests for the note logic
   time.ts           "Edited 5 min ago" formatting (pure)
   time.test.ts      Unit tests for times
+  search.ts         Search matching (pure)
+  search.test.ts    Unit tests for search
   storage.ts        Checking saved notes before loading them (pure)
   storage.test.ts   Unit tests for saving and loading
   persist.ts        Reads and writes localStorage; tab sync; save-failure status
@@ -79,6 +85,7 @@ src/
   App.tsx           Layout, selection, shortcuts, undo message
   components/
     NoteList.tsx    Keyboard-friendly note list with Pinned / Notes sections
+    SearchBox.tsx   Search field with / and Esc
     Editor.tsx      Writing area, word count, pin and delete
     Toast.tsx       Message with an Undo button
     Icons.tsx       Small inline SVG icons

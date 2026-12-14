@@ -7,7 +7,7 @@ const now = Date.now()
 export const SEED_NOTES: Note[] = [
   {
     id: 'n1', pinned: true, createdAt: now - 90 * minute, updatedAt: now - 90 * minute,
-    body: 'Welcome to Margin\nA small, fast notes app. The first line of a note is its title.\n\nAlt + N  new note\n↑ / ↓  move through the list\nEnter  jump into the note\nEsc  back to the list',
+    body: 'Welcome to Margin\nA small, fast notes app. The first line of a note is its title.\n\nAlt + N  new note\n/  search notes\n↑ / ↓  move through the list\nEnter  jump into the note\nEsc  back to the list',
   },
   {
     id: 'n2', pinned: false, createdAt: now - 30 * minute, updatedAt: now - 4 * minute,
