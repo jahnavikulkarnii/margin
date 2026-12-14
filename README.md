@@ -2,7 +2,26 @@
 
 A small, fast notes app, built clean-room as practice for the **Clone Hackathon 2026** (Team Interstellar). Inspired by the feel of Apple Notes and Bear; written from scratch, with no code, styles or assets copied from either.
 
-> Status: in progress. The note logic is done and tested; the editor and app layout come next.
+> Status: in progress. Writing, pinning, deleting with undo and keyboard navigation work. Search, saving between visits and the live link come next.
+
+## Features
+
+- Two panes: note list and a calm, paper-like editor (one pane at a time on phones, with a back button)
+- The first line of a note is its title; the list shows when it was edited and a preview line
+- Pinned notes in their own section at the top
+- Delete with **Undo** (the note goes back exactly where it was)
+- Blank notes clean themselves up: leave an empty note and it disappears
+- Word count and "Edited 5 min ago" that stays up to date while the app is open
+- Light and dark themes follow your system setting
+
+## Keyboard
+
+| Key | Action |
+|---|---|
+| `Alt + N` | New note (works with Option on a Mac too) |
+| `↑` / `↓`, `Home` / `End` | Move through the list |
+| `Enter` or double-click | Jump into the note |
+| `Esc` | Back to the list |
 
 ## How it works
 
@@ -10,7 +29,10 @@ A small, fast notes app, built clean-room as practice for the **Clone Hackathon 
 - **Pure note logic.** Everything a note can do (create, edit, pin, delete, undo delete, discard a blank note) is one reducer in `src/notes.ts` with no React in it, so every rule is unit-tested.
 - **Sorting:** pinned notes first, then most recently edited; ties fall back to the newer note, so the order never jumps.
 - **Undo delete** puts the note back exactly where it was. Pinning does not count as an edit, so it doesn't change "last edited".
-- **No clutter:** a blank note you leave is removed automatically. Note ids are never reused.
+- **No clutter:** a blank note you leave is removed automatically, and pressing New note while already on a blank note reuses it. Note ids are never reused.
+- **Times:** `formatEdited()` in `src/time.ts` turns a timestamp into "just now", "5 min ago", a time, "Yesterday" or a date. It takes `now` as an argument instead of reading the clock, so it is pure and tested (including just after midnight and across years).
+- **Accessible list:** the note list is a `listbox` with one Tab stop; arrow keys move the selection and focus together. Icon buttons have labels, the pin button reports its pressed state, and the undo message is announced to screen readers.
+- **Design tokens:** all colours live in `src/index.css`; dark mode overrides the same variables.
 
 ## Run it
 
@@ -35,3 +57,21 @@ Built with help from Claude (Anthropic) as a coding assistant. I reviewed, teste
 ## Build history
 
 1. Note model, sorting and the notes reducer, with unit tests and CI
+2. Two-pane app: note list, editor, pin, delete with undo, keyboard navigation, phone layout
+
+## Project structure
+
+```
+src/
+  notes.ts          Note model, sorting, titles and the reducer (pure)
+  notes.test.ts     Unit tests for the note logic
+  time.ts           "Edited 5 min ago" formatting (pure)
+  time.test.ts      Unit tests for times
+  seed.ts           Demo notes for the first visit
+  App.tsx           Layout, selection, shortcuts, undo message
+  components/
+    NoteList.tsx    Keyboard-friendly note list with Pinned / Notes sections
+    Editor.tsx      Writing area, word count, pin and delete
+    Toast.tsx       Message with an Undo button
+    Icons.tsx       Small inline SVG icons
+```

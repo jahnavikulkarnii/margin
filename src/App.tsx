@@ -1,21 +1,142 @@
-import { useReducer } from 'react'
-import { notesReducer, previewOf, sortNotes, titleOf } from './notes'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { notesReducer, sortNotes, type NotesState } from './notes'
 import { SEED_NOTES } from './seed'
+import { NoteList } from './components/NoteList'
+import { Editor } from './components/Editor'
+import { Toast, type ToastData } from './components/Toast'
+import { PlusIcon } from './components/Icons'
 
-// First slice: the note list, read-only. Editing comes next.
+const initial: NotesState = { notes: SEED_NOTES, nextNumber: SEED_NOTES.length + 1, lastDeleted: null }
+
+// Re-render every 30 s so "5 min ago" stays true while the app is open.
+function useNow() {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
 export default function App() {
-  const [state] = useReducer(notesReducer, { notes: SEED_NOTES, nextNumber: SEED_NOTES.length + 1, lastDeleted: null })
+  const [state, dispatch] = useReducer(notesReducer, initial)
+  const sorted = useMemo(() => sortNotes(state.notes), [state.notes])
+  const [selectedId, setSelectedId] = useState<string | null>(() => sortNotes(initial.notes)[0]?.id ?? null)
+  const selected = state.notes.find((n) => n.id === selectedId) ?? null
+  // Phones show one pane at a time: the list, or the open note.
+  const [mobileEditor, setMobileEditor] = useState(false)
+  const [toast, setToast] = useState<ToastData | null>(null)
+  const now = useNow()
+  const editorRef = useRef<HTMLTextAreaElement>(null)
+
+  const focusEditor = () => requestAnimationFrame(() => editorRef.current?.focus())
+  const focusListItem = (id: string | null) =>
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(id ? `[data-note-id="${id}"]` : '[role="option"]')?.focus())
+
+  // Moving away from a note that is still blank removes it, so the list never fills with "New note".
+  const select = useCallback((id: string) => {
+    if (selectedId && selectedId !== id) dispatch({ type: 'discardIfBlank', id: selectedId })
+    setSelectedId(id)
+  }, [selectedId])
+
+  const newNote = useCallback(() => {
+    // Already on a blank note: reuse it instead of stacking up empty ones.
+    if (selected && selected.body.trim() === '') {
+      setMobileEditor(true)
+      focusEditor()
+      return
+    }
+    if (selectedId) dispatch({ type: 'discardIfBlank', id: selectedId })
+    const id = `n${state.nextNumber}`
+    dispatch({ type: 'create', now: Date.now() })
+    setSelectedId(id)
+    setMobileEditor(true)
+    focusEditor()
+  }, [selected, selectedId, state.nextNumber])
+
+  function deleteSelected() {
+    if (!selected) return
+    const index = sorted.findIndex((n) => n.id === selected.id)
+    const next = sorted[index + 1] ?? sorted[index - 1] ?? null
+    dispatch({ type: 'delete', id: selected.id })
+    setSelectedId(next?.id ?? null)
+    setMobileEditor(false)
+    const deletedId = selected.id
+    setToast({
+      id: Date.now(),
+      message: 'Note deleted',
+      action: { label: 'Undo', run: () => { dispatch({ type: 'restore' }); setSelectedId(deletedId) } },
+    })
+    focusListItem(next?.id ?? null)
+  }
+
+  function backToList() {
+    setMobileEditor(false)
+    focusListItem(selectedId)
+  }
+
+  // Alt + N works everywhere (e.code, so it also works with Option on a Mac keyboard).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyN') {
+        e.preventDefault()
+        newNote()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [newNote])
+
+  const hideToast = useCallback(() => setToast(null), [])
+
   return (
-    <main className="mx-auto max-w-md p-6">
-      <h1 className="mb-4 font-semibold">Margin</h1>
-      <ul className="divide-y divide-border rounded-lg border border-border bg-raised">
-        {sortNotes(state.notes).map((n) => (
-          <li key={n.id} className="px-4 py-3">
-            <p className="font-medium">{n.pinned ? '📌 ' : ''}{titleOf(n.body)}</p>
-            <p className="truncate text-sm text-muted">{previewOf(n.body)}</p>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <div className="grid h-full md:grid-cols-[300px_1fr]">
+      <aside
+        aria-label="All notes"
+        className={`${mobileEditor ? 'hidden' : 'flex'} min-h-0 flex-col border-r border-border bg-panel md:flex`}
+      >
+        <div className="flex h-12 shrink-0 items-center gap-2 px-4">
+          <h1 className="mr-auto text-[15px] font-semibold tracking-tight">
+            Margin <span className="ml-1 font-normal text-faint">{state.notes.length}</span>
+          </h1>
+          <button
+            onClick={newNote}
+            aria-label="New note (Alt + N)"
+            title="New note (Alt + N)"
+            className="grid h-8 w-8 place-items-center rounded-md text-muted hover:bg-hover hover:text-text"
+          >
+            <PlusIcon />
+          </button>
+        </div>
+        {sorted.length > 0 ? (
+          <NoteList notes={sorted} selectedId={selectedId} now={now} onSelect={select} onOpen={() => { setMobileEditor(true); focusEditor() }} />
+        ) : (
+          <p className="px-5 py-6 text-[14px] text-muted">No notes yet.</p>
+        )}
+        <p className="px-5 py-3 text-[11px] leading-snug text-faint">Clone Hackathon practice build. Independent clean-room project.</p>
+      </aside>
+
+      <main className={`${mobileEditor ? 'flex' : 'hidden'} min-h-0 flex-col bg-bg md:flex`}>
+        {selected ? (
+          <Editor
+            key={selected.id}
+            ref={editorRef}
+            note={selected}
+            now={now}
+            onChange={(body) => dispatch({ type: 'edit', id: selected.id, body, now: Date.now() })}
+            onTogglePin={() => dispatch({ type: 'togglePin', id: selected.id })}
+            onDelete={deleteSelected}
+            onBack={backToList}
+          />
+        ) : (
+          <div className="m-auto text-center">
+            <p className="mb-3 text-muted">{state.notes.length ? 'Nothing selected' : 'No notes yet'}</p>
+            <button onClick={newNote} className="rounded-md bg-accent px-3 py-1.5 text-[14px] font-medium text-bg">New note</button>
+          </div>
+        )}
+      </main>
+
+      {toast && <Toast toast={toast} onDone={hideToast} />}
+    </div>
   )
 }
