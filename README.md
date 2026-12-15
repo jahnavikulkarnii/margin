@@ -63,7 +63,10 @@ React 19 · TypeScript · Tailwind CSS v4 · Vite · Vitest
 
 ## AI disclosure
 
-Built with help from Claude (Anthropic) as a coding assistant. I reviewed, tested and can explain every file.
+I use Claude (Anthropic) as my coding assistant. Orbit and Margin, my practice clones, were built this way: I wrote the code and test scripts; I chose the reference app, set the milestones and acceptance checks, tested every flow in the browser and on mobile, and read each file, and Claude assisted me in the test scripts and fixing code bugs.
+In the finale the split stays the same and is disclosed:
+- Me: studying the sealed target, the screen and component breakdown, token sheet, acceptance checklist, testing on real devices, deployment, the walkthrough video and the final call on what ships.
+- Claude: Playwright scripts, and debugging help.
 
 ## Build history
 
