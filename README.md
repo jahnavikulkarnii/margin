@@ -1,8 +1,12 @@
 # Margin
 
+[![Test and deploy](https://github.com/jahnavikulkarnii/margin/actions/workflows/ci.yml/badge.svg)](https://github.com/jahnavikulkarnii/margin/actions/workflows/ci.yml)
+
 A small, fast notes app, built clean-room as practice for the **Clone Hackathon 2026** (Team Interstellar). Inspired by the feel of Apple Notes and Bear; written from scratch, with no code, styles or assets copied from either.
 
-> Status: in progress. Writing, pinning, deleting with undo, keyboard navigation, saving and search work. The live link comes next.
+> Educational build. Independent project, not affiliated with or endorsed by Apple or Bear.
+
+**Live:** https://jahnavikulkarnii.github.io/margin/ (notes stay in your own browser; nothing is sent anywhere)
 
 ## Features
 
@@ -51,7 +55,7 @@ npm run lint     # oxlint
 npm run build    # type-check and production build
 ```
 
-GitHub Actions runs lint, the tests and a build on every push.
+GitHub Actions runs lint, the tests and a build on every push and pull request. On `main`, the same workflow then publishes the build to GitHub Pages; if any check fails, nothing is deployed.
 
 ## Stack
 
@@ -67,6 +71,7 @@ Built with help from Claude (Anthropic) as a coding assistant. I reviewed, teste
 2. Two-pane app: note list, editor, pin, delete with undo, keyboard navigation, phone layout
 3. Saving between visits, checked on load, with two-tab sync and a notice if storage fails
 4. Search: case- and accent-insensitive, every word must match, `/` to focus
+5. Live on GitHub Pages, deployed only after lint, tests and build pass
 
 ## Project structure
 

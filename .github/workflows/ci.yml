@@ -1,5 +1,6 @@
-# On every push and pull request: check the code, run the unit tests and make sure it builds.
-name: CI
+# On every push to main: check the code, run the unit tests, build, and publish to GitHub Pages.
+# If lint or any test fails, nothing is deployed. Pull requests run the same checks without deploying.
+name: Test and deploy
 
 on:
   push:
@@ -9,9 +10,15 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,3 +32,17 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
